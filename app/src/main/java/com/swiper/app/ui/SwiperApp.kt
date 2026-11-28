@@ -89,6 +89,7 @@ fun SwiperApp(viewModel: SwiperViewModel) {
         Route.Swipe -> SwipeScreen(
             albumName = viewModel.currentAlbumName,
             photos = viewModel.photos,
+            trashedUris = viewModel.trash.map { it.uri }.toSet(),
             loading = viewModel.loadingPhotos,
             trashCount = viewModel.trash.size,
             trashSizeLabel = formatBytes(viewModel.trash.sumOf { it.size }),

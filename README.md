@@ -14,7 +14,7 @@ no upload, no subscription — the app only touches your own media index.
 | Screen | What it does |
 | --- | --- |
 | Albums | Grid of every album on the device. `ALL ALBUM` is first, `See More ›` reveals the rest, `OPEN FOLDER` picks any folder through the system file picker, and the trash can at the bottom opens the review list. |
-| Swipe | One photo per card. Drag left (or tap `‹ Trash`) to send it to the trash can, drag right (or tap `Keep ›`) to keep it. The header shows the file name, size, date, resolution, device and format; the footer keeps a running `Trashed {count} @ {size}`. |
+| Swipe | A picker asks which photo to start from (reopen it any time with `START FROM` in the header). Then one photo per card: drag left (or tap `‹ Trash`) to send it to the trash can, drag right (or tap `Keep ›`) to keep it. Photos already in the trash never come back to the deck. The header shows the file name, size, date, resolution, device and format; the footer keeps a running `Trashed {count} @ {size}`. |
 | Trash can | Everything you marked, as thumbnails. Tap a thumbnail to change your mind, tap `clear all!` to delete for real, then a `WHOA! YOU SAVED {size}! AMAZING!` screen. |
 | How to use | The `?` button in the header. |
 
@@ -48,7 +48,7 @@ app/src/main/java/com/swiper/app/
 ├── ui/
 │   ├── SwiperApp.kt          Screen switching, permission + delete launchers
 │   ├── AlbumPickerScreen.kt  Albums grid, open folder, trash can entry
-│   ├── SwipeScreen.kt        Drag-to-decide card deck
+│   ├── SwipeScreen.kt        Drag-to-decide card deck + start-from picker
 │   ├── TrashScreen.kt        Trash grid, clear all, saved-space screen
 │   ├── HelpDialog.kt         "How to use"
 │   ├── Icons.kt              Trash can and check mark drawn with Canvas
@@ -69,10 +69,10 @@ gradle :app:assembleRelease
 ```
 
 Or open the folder in Android Studio and press Run. Output:
-`app/build/outputs/apk/release/app-release.apk`.
-
-Without signing secrets the release build is signed with the debug key, which is fine for
-your own phone but not for sharing an upgrade.
+`app/build/outputs/apk/release/app-release.apk`. A local build without the signing
+environment variables below is signed with your debug key, which is fine for trying
+it out. CI builds use one permanent key, so they install over each other (see
+[Signing](#signing)).
 
 ## Getting the APK
 
@@ -84,7 +84,13 @@ your own phone but not for sharing an upgrade.
 
 ## Signing
 
-For a permanent key, add these repository secrets (Settings → Secrets and variables → Actions):
+Android only installs an update when it carries the same signature as the app already on
+the phone. The workflow takes care of that on its own: it creates a signing key once,
+keeps it in the Actions cache (`swiper-signing-key-v1`) and signs every build with it, so
+a newer APK installs straight over the old one instead of asking for an uninstall.
+
+To use a key that is yours — the better choice if you want it to survive a cache reset —
+add these repository secrets (Settings → Secrets and variables → Actions):
 
 | Secret | Value |
 | --- | --- |
@@ -93,8 +99,10 @@ For a permanent key, add these repository secrets (Settings → Secrets and vari
 | `KEY_ALIAS` | key alias inside the keystore |
 | `KEY_PASSWORD` | key password |
 
-The workflow writes the keystore to a temp file and points `KEYSTORE_PATH` at it. Missing
-secrets are not an error; the build just falls back to the debug key.
+The workflow writes the keystore to a temp file and points `KEYSTORE_PATH` at it. When
+these secrets exist they replace the generated key. Keep whichever key you pick: an APK
+signed by a different key still needs one uninstall, because Android treats it as a
+different app.
 
 ## Permissions
 
