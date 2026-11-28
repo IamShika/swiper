@@ -1,5 +1,6 @@
 package com.swiper.app.ui
 
+import android.net.Uri
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -65,7 +66,7 @@ import kotlin.math.abs
 fun SwipeScreen(
     albumName: String,
     photos: List<Photo>,
-    trashedUris: Set<String>,
+    trashedUris: Set<Uri>,
     loading: Boolean,
     trashCount: Int,
     trashSizeLabel: String,
@@ -87,7 +88,7 @@ fun SwipeScreen(
     val threshold = with(LocalDensity.current) { 110.dp.toPx() }
 
     /** Uri whose bitmap the card is currently showing, used to hold the deck until it is ready. */
-    var readyUri by remember { mutableStateOf<String?>(null) }
+    var readyUri by remember { mutableStateOf<Uri?>(null) }
 
     var showPicker by remember(photos) { mutableStateOf(false) }
     var pickerOpened by remember(photos) { mutableStateOf(false) }
