@@ -30,25 +30,57 @@ jobs:
         with:
           gradle-version: "8.9"
 
-      # If you added the signing secrets (see README, "Signing"), use your
-      # permanent key. If not, the build still works with a temporary debug key.
-      - name: Set up signing key
+      # Android only installs an update when it carries the same signature as the
+      # app already on the phone. The key below is created once and then kept in
+      # the Actions cache, so every build is signed by that same key and a new APK
+      # installs straight over the old one instead of asking for an uninstall.
+      # Add the four signing secrets (see README, "Signing") to use your own key
+      # instead of this generated one.
+      - name: Restore the app's signing key
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/swiper-signing.jks
+          key: swiper-signing-key-v1
+
+      - name: Prepare signing key
         env:
-          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          SECRET_KEYSTORE: ${{ secrets.KEYSTORE_BASE64 }}
+          SECRET_STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          SECRET_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          SECRET_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          if [ -n "$KEYSTORE_BASE64" ]; then
-            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/swiper-release.jks"
-            echo "KEYSTORE_PATH=$RUNNER_TEMP/swiper-release.jks" >> "$GITHUB_ENV"
-            echo "Using the permanent release key."
+          set -e
+          if [ -n "$SECRET_KEYSTORE" ]; then
+            KEYSTORE="$RUNNER_TEMP/swiper-release.jks"
+            printf '%s' "$SECRET_KEYSTORE" | base64 -d > "$KEYSTORE"
+            STORE_PASSWORD="$SECRET_STORE_PASSWORD"
+            KEY_ALIAS="${SECRET_KEY_ALIAS:-swiper}"
+            KEY_PASSWORD="${SECRET_KEY_PASSWORD:-$SECRET_STORE_PASSWORD}"
+            echo "Signing with the key from the repository secrets."
           else
-            echo "No signing secrets found. Using the temporary debug key."
+            KEYSTORE="$HOME/.android/swiper-signing.jks"
+            STORE_PASSWORD="swiper-build-key"
+            KEY_ALIAS="swiper"
+            KEY_PASSWORD="swiper-build-key"
+            if [ -f "$KEYSTORE" ]; then
+              echo "Reusing the app's own signing key."
+            else
+              mkdir -p "$HOME/.android"
+              keytool -genkeypair -keystore "$KEYSTORE" -storetype PKCS12 \
+                -alias "$KEY_ALIAS" -keyalg RSA -keysize 2048 -validity 10950 \
+                -storepass "$STORE_PASSWORD" -keypass "$STORE_PASSWORD" \
+                -dname "CN=Swiper, O=Swiper, C=US"
+              echo "Created the app's own signing key."
+            fi
           fi
+          {
+            echo "KEYSTORE_PATH=$KEYSTORE"
+            echo "KEYSTORE_PASSWORD=$STORE_PASSWORD"
+            echo "KEY_ALIAS=$KEY_ALIAS"
+            echo "KEY_PASSWORD=$KEY_PASSWORD"
+          } >> "$GITHUB_ENV"
 
       - name: Build release APK
-        env:
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: gradle :app:assembleRelease --no-daemon
 
       - name: Name the APK
